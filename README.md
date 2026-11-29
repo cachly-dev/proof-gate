@@ -53,7 +53,9 @@ NOTE: -
         {
           "name": "says no to the version without the limit",
           "run": "node --test test/rate-limit.test.mjs",
-          "env": { "RATE_LIMIT_DISABLED": "1" }
+          "env": { "RATE_LIMIT_DISABLED": "1" },
+          "expectExit": 1,
+          "expectOutput": "call 6 must be refused"
         }
       ]
     }
@@ -81,6 +83,62 @@ Every guard we ever trusted and later regretted had the same history: nobody had
 seen it fail. So the gate refuses to start without at least one control per task.
 Writing one takes a minute: run the same test with the feature switched off, with
 an old fixture, or against a file that is known to be broken.
+
+## Controls that say how they must fail
+
+A control passes when its command exits non-zero. That alone is weak: a control
+that crashes, or fails because a file is missing, also exits non-zero, and the
+gate would count it as a control that said no for the right reason.
+
+So a control can name its reason:
+
+- `expectExit`: the exact exit code it must end with.
+- `expectOutput`: a pattern that must appear in its output, for example the
+  assertion message of the test that is supposed to fail.
+
+```
+TASK: rate-limit
+GATE: 1 (1/2)
+RECEIPT: .proof-gate/receipts/rate-limit.json
+NOTE: control failed for the wrong reason (output has no match for "call 6 must be refused"): says no to the version without the limit
+```
+
+Many test runners exit 1 for a failed assertion and for a crash alike, so
+`expectOutput` is usually the one that tells them apart. Controls without these
+fields work as before.
+
+## Keep the rules out of the agent's reach
+
+`proof-gate lock` writes the pins into `.proof-gate/locks.json`. An agent with a
+shell can run it too, and can edit `proof-gate.json`. On your own machine the
+re-lock shows up in the diff. In CI you can make it irrelevant: judge the branch
+by the rules as they are committed on the base branch.
+
+```bash
+npx github:cachly-dev/proof-gate rate-limit --rules-from origin/main
+```
+
+With `--rules-from <git-ref>` (or `PROOF_GATE_RULES_FROM`), the task and its pins
+come from `<git-ref>`. Only the code comes from the branch. A re-lock or an edited
+`proof-gate.json` in the branch changes nothing, and the NOTE line says when the
+branch carries rules that were not used. A new task or a new pin therefore has to
+land on the base branch first, the same way you would merge any rule change.
+
+In GitHub Actions:
+
+```yaml
+- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0
+- run: npx github:cachly-dev/proof-gate rate-limit --rules-from origin/${{ github.base_ref }}
+```
+
+Add a `CODEOWNERS` entry so that changes to the rules need a human review:
+
+```
+/proof-gate.json @your-team
+/.proof-gate/locks.json @your-team
+```
 
 ## What it is not
 

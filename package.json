@@ -1,6 +1,6 @@
 {
   "name": "proof-gate",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A task is done when the gate exits 0, not when the AI says done. Checks, controls that must fail, locked acceptance tests, receipts.",
   "type": "module",
   "bin": { "proof-gate": "proof-gate.mjs" },

@@ -10,6 +10,8 @@ jobs:
         node: [18, 20, 22]
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
@@ -17,3 +19,7 @@ jobs:
       - name: example gate is green
         working-directory: examples/rate-limit
         run: node ../../proof-gate.mjs rate-limit
+      - name: example gate judged by the rules on the base branch
+        if: github.event_name == 'pull_request'
+        working-directory: examples/rate-limit
+        run: node ../../proof-gate.mjs rate-limit --rules-from origin/${{ github.base_ref }}
